@@ -1,0 +1,733 @@
+{
+  "entities": {
+    "Institution": {
+      "title": "Institution",
+      "description": "Profil resmi lembaga SPNF SKB Minahasa Tenggara dan pengaturan kop surat.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "npsn": { "type": "string", "maxLength": 32 },
+        "headName": { "type": "string", "maxLength": 150 },
+        "headNip": { "type": "string", "maxLength": 64 },
+        "email": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "logoDataUrl": { "type": "string", "maxLength": 350000 },
+        "city": { "type": "string", "maxLength": 120 },
+        "signaturePlace": { "type": "string", "maxLength": 120 },
+        "documentHeaderNote": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["ACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["name", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Akun pengguna terautentikasi dengan peran RBAC dan penugasan akademik.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "HEAD_OF_INSTITUTION", "ACADEMIC_ADMIN", "LEARNING_TUTOR", "TEACHER"] },
+        "nip": { "type": "string", "maxLength": 64 },
+        "employmentStatus": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "assignedSubjects": { "type": "array" },
+        "assignedGroups": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["uid", "email", "fullName", "role", "active", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "StaffDirectoryEntry": {
+      "title": "StaffDirectoryEntry",
+      "description": "Direktori publik non-PII tenaga pendidik dan kependidikan untuk penugasan jadwal dan RPP.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "HEAD_OF_INSTITUTION", "ACADEMIC_ADMIN", "LEARNING_TUTOR", "TEACHER"] },
+        "active": { "type": "boolean" },
+        "assignedSubjects": { "type": "array" },
+        "assignedGroups": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "role", "active", "status", "updatedAt"]
+    },
+    "UserInvite": {
+      "title": "UserInvite",
+      "description": "Pra-registrasi akun pengguna oleh Super Admin sebelum login Google pertama.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "HEAD_OF_INSTITUTION", "ACADEMIC_ADMIN", "LEARNING_TUTOR", "TEACHER"] },
+        "nip": { "type": "string", "maxLength": 64 },
+        "employmentStatus": { "type": "string", "maxLength": 80 },
+        "assignedSubjects": { "type": "array" },
+        "assignedGroups": { "type": "array" },
+        "active": { "type": "boolean" },
+        "claimed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PENDING", "CLAIMED", "REVOKED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["email", "fullName", "role", "active", "claimed", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "AcademicYear": {
+      "title": "AcademicYear",
+      "description": "Tahun pelajaran aktif maupun arsip.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "isActive": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["name", "isActive", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Semester": {
+      "title": "Semester",
+      "description": "Semester Ganjil atau Genap pada tahun pelajaran tertentu.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "isActive": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["academicYearId", "name", "isActive", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Program": {
+      "title": "Program",
+      "description": "Program pendidikan kesetaraan Paket A, Paket B, dan Paket C.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["code", "name", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Phase": {
+      "title": "Phase",
+      "description": "Fase pembelajaran A, B, C, D, E, F sesuai jenjang Paket.",
+      "type": "object",
+      "properties": {
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "code": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "gradeEquivalent": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["programCode", "code", "name", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Mata pelajaran beserta kelompok muatan dan alokasi SKK.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "category": { "type": "string", "enum": ["Umum", "Pemberdayaan", "Keterampilan", "Muatan Lokal"] },
+        "skk": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["code", "name", "programCode", "phaseCode", "category", "skk", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "LearningGroup": {
+      "title": "LearningGroup",
+      "description": "Rombongan belajar (rombel / pokjar) peserta didik.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tutorId": { "type": "string", "maxLength": 128 },
+        "tutorName": { "type": "string", "maxLength": 150 },
+        "capacity": { "type": "number" },
+        "room": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["name", "programCode", "phaseCode", "academicYearId", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data induk peserta didik SPNF SKB Minahasa Tenggara.",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "birthPlace": { "type": "string", "maxLength": 100 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 300 },
+        "parentName": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "enrollmentYear": { "type": "string", "maxLength": 12 },
+        "status": { "type": "string", "enum": ["ACTIVE", "GRADUATED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["nis", "fullName", "gender", "programCode", "phaseCode", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "TeachingAssignment": {
+      "title": "TeachingAssignment",
+      "description": "Penugasan pamong belajar atau guru ke rombel dan mata pelajaran.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "skk": { "type": "number" },
+        "learningMode": { "type": "string", "enum": ["TATAP_MUKA", "TUTORIAL", "MANDIRI"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["academicYearId", "semesterId", "programCode", "phaseCode", "groupId", "subjectId", "teacherId", "learningMode", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Jadwal pembelajaran tatap muka, tutorial, dan mandiri.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "dayOfWeek": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "location": { "type": "string", "maxLength": 120 },
+        "learningMode": { "type": "string", "enum": ["TATAP_MUKA", "TUTORIAL", "MANDIRI"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["academicYearId", "semesterId", "programCode", "groupId", "subjectId", "teacherId", "dayOfWeek", "startTime", "endTime", "learningMode", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "AcademicCalendarEvent": {
+      "title": "AcademicCalendarEvent",
+      "description": "Agenda dan kegiatan kalender pendidikan SPNF SKB.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "category": { "type": "string", "enum": ["AWAL_SEMESTER", "PEMBELAJARAN", "ASESMEN", "LIBUR_SEKOLAH", "LIBUR_NASIONAL", "KEGIATAN_LEMBAGA", "UJIAN", "PEMBAGIAN_RAPOR", "LAINNYA"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 600 },
+        "reminderEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["academicYearId", "title", "category", "startDate", "endDate", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "CurriculumReference": {
+      "title": "CurriculumReference",
+      "description": "Referensi kurikulum resmi berdasarkan ketentuan Kemendikdasmen.",
+      "type": "object",
+      "properties": {
+        "curriculumName": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "version": { "type": "string", "maxLength": 60 },
+        "regulationRef": { "type": "string", "maxLength": 200 },
+        "effectiveDate": { "type": "string", "maxLength": 20 },
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "subjectId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "learningMode": { "type": "string", "enum": ["TATAP_MUKA", "TUTORIAL", "MANDIRI"] },
+        "skk": { "type": "number" },
+        "cp": { "type": "string", "maxLength": 4000 },
+        "tp": { "type": "string", "maxLength": 4000 },
+        "atp": { "type": "string", "maxLength": 4000 },
+        "materials": { "type": "string", "maxLength": 4000 },
+        "assessmentRef": { "type": "string", "maxLength": 2000 },
+        "empowermentContent": { "type": "string", "maxLength": 2000 },
+        "vocationalContent": { "type": "string", "maxLength": 2000 },
+        "localContent": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["curriculumName", "version", "regulationRef", "academicYearId", "programCode", "phaseCode", "subjectName", "learningMode", "skk", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "LessonPlan": {
+      "title": "LessonPlan",
+      "description": "Rencana Pembelajaran / Modul Ajar mendukung prinsip pembelajaran mendalam.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "durationMinutes": { "type": "number" },
+        "learningMode": { "type": "string", "enum": ["TATAP_MUKA", "TUTORIAL", "MANDIRI"] },
+        "cp": { "type": "string", "maxLength": 4000 },
+        "tp": { "type": "string", "maxLength": 4000 },
+        "atp": { "type": "string", "maxLength": 4000 },
+        "materials": { "type": "string", "maxLength": 4000 },
+        "objectives": { "type": "string", "maxLength": 3000 },
+        "methods": { "type": "string", "maxLength": 2000 },
+        "activities": { "type": "string", "maxLength": 6000 },
+        "resources": { "type": "string", "maxLength": 2000 },
+        "media": { "type": "string", "maxLength": 2000 },
+        "assessmentStrategy": { "type": "string", "maxLength": 3000 },
+        "differentiation": { "type": "string", "maxLength": 2000 },
+        "deepLearningMindful": { "type": "string", "maxLength": 1500 },
+        "deepLearningMeaningful": { "type": "string", "maxLength": 1500 },
+        "deepLearningJoyful": { "type": "string", "maxLength": 1500 },
+        "reflection": { "type": "string", "maxLength": 2000 },
+        "followUp": { "type": "string", "maxLength": 2000 },
+        "aiGenerated": { "type": "boolean" },
+        "reviewNote": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "REVISION", "APPROVED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["academicYearId", "semesterId", "programCode", "phaseCode", "groupId", "subjectId", "teacherId", "topic", "learningMode", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "TeachingJournal": {
+      "title": "TeachingJournal",
+      "description": "Jurnal mengajar harian pendidik dan pamong belajar.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scheduleId": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "objectives": { "type": "string", "maxLength": 2000 },
+        "activities": { "type": "string", "maxLength": 5000 },
+        "attendanceSummary": { "type": "string", "maxLength": 500 },
+        "outcomes": { "type": "string", "maxLength": 3000 },
+        "obstacles": { "type": "string", "maxLength": 2000 },
+        "followUp": { "type": "string", "maxLength": 2000 },
+        "reflection": { "type": "string", "maxLength": 2000 },
+        "attachmentNote": { "type": "string", "maxLength": 500 },
+        "aiAssisted": { "type": "boolean" },
+        "reviewNote": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "REVISION", "APPROVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["date", "academicYearId", "semesterId", "programCode", "groupId", "subjectId", "teacherId", "topic", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Presensi harian peserta didik terhubung jadwal, alur persetujuan, dan koreksi resmi.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scheduleId": { "type": "string", "maxLength": 128 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "learningMode": { "type": "string", "enum": ["TATAP_MUKA", "TUTORIAL", "MANDIRI"] },
+        "requireAttendance": { "type": "boolean" },
+        "sessionNote": { "type": "string", "maxLength": 500 },
+        "records": { "type": "array" },
+        "history": { "type": "array" },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "REVISION", "APPROVED", "FINAL"] },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "approvedByName": { "type": "string", "maxLength": 150 },
+        "reviewNote": { "type": "string", "maxLength": 1000 },
+        "correctionStatus": { "type": "string", "enum": ["NONE", "PENDING", "APPROVED", "REJECTED"] },
+        "correctionReason": { "type": "string", "maxLength": 1000 },
+        "correctionRequestedBy": { "type": "string", "maxLength": 128 },
+        "correctionRequestedByName": { "type": "string", "maxLength": 150 },
+        "correctionRequestedAt": { "type": "string", "maxLength": 40 },
+        "correctionReviewedBy": { "type": "string", "maxLength": 128 },
+        "correctionReviewedByName": { "type": "string", "maxLength": 150 },
+        "correctionReviewNote": { "type": "string", "maxLength": 1000 },
+        "proposedRecords": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["date", "academicYearId", "semesterId", "groupId", "subjectId", "teacherId", "learningMode", "requireAttendance", "records", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Instrumen asesmen diagnostik awal, formatif, sumatif, dan akhir semester.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "date": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "enum": ["DIAGNOSTIC", "FORMATIVE", "SUMMATIVE", "END_OF_SEMESTER"] },
+        "scoringType": { "type": "string", "enum": ["NUMERIC", "RUBRIC", "DESCRIPTIVE"] },
+        "learningObjectives": { "type": "string", "maxLength": 2000 },
+        "instrument": { "type": "string", "maxLength": 8000 },
+        "answerKey": { "type": "string", "maxLength": 6000 },
+        "rubric": { "type": "string", "maxLength": 6000 },
+        "questionIds": { "type": "array" },
+        "history": { "type": "array" },
+        "maxScore": { "type": "number" },
+        "countsTowardFinal": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["name", "academicYearId", "semesterId", "programCode", "phaseCode", "groupId", "subjectId", "teacherId", "date", "category", "scoringType", "maxScore", "countsTowardFinal", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "QuestionBankItem": {
+      "title": "QuestionBankItem",
+      "description": "Butir soal terstruktur beserta kunci jawaban dan rubrik pada bank soal institusi.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "maxLength": 128 },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F"] },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["DIAGNOSTIC", "FORMATIVE", "SUMMATIVE", "END_OF_SEMESTER"] },
+        "questionType": { "type": "string", "enum": ["MULTIPLE_CHOICE", "SHORT_ANSWER", "ESSAY", "PRACTICE"] },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "questionText": { "type": "string", "minLength": 2, "maxLength": 4000 },
+        "options": { "type": "array" },
+        "answerKey": { "type": "string", "maxLength": 3000 },
+        "rubric": { "type": "string", "maxLength": 3000 },
+        "maxScore": { "type": "number" },
+        "aiGenerated": { "type": "boolean" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["programCode", "phaseCode", "subjectId", "category", "questionType", "difficulty", "topic", "questionText", "maxScore", "aiGenerated", "teacherId", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "AssessmentScore": {
+      "title": "AssessmentScore",
+      "description": "Nilai asesmen per peserta didik beserta riwayat perubahan.",
+      "type": "object",
+      "properties": {
+        "assessmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "numericScore": { "type": "number" },
+        "rubricLevel": { "type": "string", "maxLength": 120 },
+        "descriptiveNote": { "type": "string", "maxLength": 2000 },
+        "competencyAchieved": { "type": "boolean" },
+        "feedback": { "type": "string", "maxLength": 1500 },
+        "history": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["assessmentId", "studentId", "groupId", "subjectId", "teacherId", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Rapor peserta didik dan laporan resmi lembaga.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["STUDENT_RAPOR", "INSTITUTIONAL"] },
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "semesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C", "ALL"] },
+        "phaseCode": { "type": "string", "enum": ["A", "B", "C", "D", "E", "F", "ALL"] },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 150 },
+        "teacherId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectSummaries": { "type": "array" },
+        "attendanceSummary": { "type": "string", "maxLength": 500 },
+        "teacherNotes": { "type": "string", "maxLength": 2000 },
+        "aiCompetencySummary": { "type": "string", "maxLength": 3000 },
+        "title": { "type": "string", "maxLength": 200 },
+        "periodScope": { "type": "string", "enum": ["MONTHLY", "SEMESTER"] },
+        "periodLabel": { "type": "string", "maxLength": 80 },
+        "filterSummary": { "type": "string", "maxLength": 400 },
+        "reportBody": { "type": "string", "maxLength": 12000 },
+        "reviewNote": { "type": "string", "maxLength": 1000 },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "REVISION", "APPROVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["type", "academicYearId", "semesterId", "programCode", "phaseCode", "teacherId", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notifikasi tugas dan status dokumen dalam aplikasi.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetRole": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "type": { "type": "string", "enum": ["INFO", "WARNING", "SUCCESS", "REVISION"] },
+        "linkModule": { "type": "string", "maxLength": 80 },
+        "read": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["title", "message", "type", "read", "status", "createdAt", "createdBy"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Catatan audit aktivitas penting sistem yang tidak dapat diubah.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "enum": ["LOGIN", "CREATE", "UPDATE", "ARCHIVE", "SUBMIT", "APPROVE", "RETURN", "EXPORT", "AI_GENERATE"] },
+        "recordType": { "type": "string", "maxLength": 80 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userRole", "action", "recordType", "recordId", "createdAt"]
+    },
+    "AiGeneration": {
+      "title": "AiGeneration",
+      "description": "Log permintaan asisten Gemini AI untuk tata kelola dan batas penggunaan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userRole": { "type": "string", "maxLength": 40 },
+        "featureType": { "type": "string", "maxLength": 80 },
+        "promptSummary": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["COMPLETED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userRole", "featureType", "status", "createdAt"]
+    },
+    "GradingPolicy": {
+      "title": "GradingPolicy",
+      "description": "Kebijakan penilaian fleksibel per program dan tahun ajaran.",
+      "type": "object",
+      "properties": {
+        "academicYearId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programCode": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "includeDiagnosticInFinal": { "type": "boolean" },
+        "formativeWeight": { "type": "number" },
+        "summativeWeight": { "type": "number" },
+        "endOfSemesterWeight": { "type": "number" },
+        "passingGrade": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["ACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["academicYearId", "programCode", "includeDiagnosticInFinal", "formativeWeight", "summativeWeight", "passingGrade", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/institution/{docId}": {
+      "schema": { "$ref": "#/entities/Institution" },
+      "description": "Profil resmi lembaga SPNF SKB Minahasa Tenggara."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Profil akun pengguna dan hak akses RBAC."
+    },
+    "/staff_directory/{uid}": {
+      "schema": { "$ref": "#/entities/StaffDirectoryEntry" },
+      "description": "Direktori nama dan peran tenaga pendidik tanpa PII sensitif."
+    },
+    "/user_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Undangan akun yang disiapkan Super Admin."
+    },
+    "/academic_years/{yearId}": {
+      "schema": { "$ref": "#/entities/AcademicYear" },
+      "description": "Daftar tahun pelajaran."
+    },
+    "/semesters/{semesterId}": {
+      "schema": { "$ref": "#/entities/Semester" },
+      "description": "Daftar semester per tahun pelajaran."
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/Program" },
+      "description": "Program kesetaraan Paket A, B, C."
+    },
+    "/phases/{phaseId}": {
+      "schema": { "$ref": "#/entities/Phase" },
+      "description": "Fase pembelajaran A sampai F."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Daftar mata pelajaran dan alokasi SKK."
+    },
+    "/learning_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/LearningGroup" },
+      "description": "Daftar rombongan belajar."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data peserta didik."
+    },
+    "/teaching_assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/TeachingAssignment" },
+      "description": "Penugasan mengajar guru dan pamong belajar."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Jadwal kegiatan belajar mengajar."
+    },
+    "/academic_calendar/{eventId}": {
+      "schema": { "$ref": "#/entities/AcademicCalendarEvent" },
+      "description": "Kalender akademik lembaga."
+    },
+    "/curriculum_references/{refId}": {
+      "schema": { "$ref": "#/entities/CurriculumReference" },
+      "description": "Referensi CP, TP, ATP, dan ketentuan SKK Kemendikdasmen."
+    },
+    "/lesson_plans/{planId}": {
+      "schema": { "$ref": "#/entities/LessonPlan" },
+      "description": "Rencana pelaksanaan pembelajaran / modul ajar."
+    },
+    "/teaching_journals/{journalId}": {
+      "schema": { "$ref": "#/entities/TeachingJournal" },
+      "description": "Jurnal mengajar harian."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Catatan presensi harian peserta didik."
+    },
+    "/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/Assessment" },
+      "description": "Daftar asesmen diagnostik, formatif, sumatif, dan akhir semester."
+    },
+    "/question_bank/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionBankItem" },
+      "description": "Bank soal dan kunci jawaban terstruktur per mapel dan fase."
+    },
+    "/assessment_scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/AssessmentScore" },
+      "description": "Nilai asesmen per siswa."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Rapor peserta didik dan laporan institusional."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notifikasi sistem berbasis peran dan pengguna."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Log audit aktivitas tidak dapat diubah."
+    },
+    "/ai_generations/{genId}": {
+      "schema": { "$ref": "#/entities/AiGeneration" },
+      "description": "Riwayat pemanfaatan asisten Gemini AI."
+    },
+    "/grading_policies/{policyId}": {
+      "schema": { "$ref": "#/entities/GradingPolicy" },
+      "description": "Konfigurasi kebijakan penilaian lembaga."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SIMPEL SKB MITRA",
+  "description": "Sistem Informasi Manajemen Pembelajaran SPNF SKB Minahasa Tenggara",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
