@@ -42,9 +42,100 @@ export type ModuleKey =
   | 'reports'
   | 'head-dashboard'
   | 'ai-assistant'
-  | 'audit-logs';
+  | 'audit-logs'
+  | 'profile';
 
 export const BOOTSTRAP_SUPER_ADMIN_EMAIL = 'spnfskbmitra25@gmail.com';
+export const INTERNAL_AUTH_DOMAIN = 'simpel.skbmitra.id';
+
+export function normalizeUsername(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '');
+}
+
+export function usernameToAuthEmail(usernameOrEmail: string): string {
+  const trimmed = usernameOrEmail.trim().toLowerCase();
+  if (trimmed.includes('@')) return trimmed;
+  return `${normalizeUsername(trimmed)}@${INTERNAL_AUTH_DOMAIN}`;
+}
+
+export interface InstitutionalAccountPreset {
+  key: string;
+  username: string;
+  fullName: string;
+  role: UserRole;
+  employmentStatus: string;
+  scopeDescription: string;
+}
+
+export const INSTITUTIONAL_ACCOUNT_PRESETS: InstitutionalAccountPreset[] = [
+  {
+    key: 'super_admin',
+    username: 'superadmin',
+    fullName: 'Super Administrator SKB',
+    role: 'SUPER_ADMIN',
+    employmentStatus: 'Administrator Sistem',
+    scopeDescription: 'Akses penuh manajemen akun, peran RBAC, profil lembaga, akademik, laporan, dan log audit.',
+  },
+  {
+    key: 'kepala_skb',
+    username: 'kepalaskb',
+    fullName: 'Kepala SPNF SKB Minahasa Tenggara',
+    role: 'HEAD_OF_INSTITUTION',
+    employmentStatus: 'Kepala Satuan Pendidikan',
+    scopeDescription: 'Dasbor Kepala SKB, pemantauan kinerja, persetujuan RPP/Jurnal/Presensi/Rapor, dan laporan lembaga.',
+  },
+  {
+    key: 'pamong_1',
+    username: 'pamong1',
+    fullName: 'Pamong Belajar 1 (Paket A)',
+    role: 'LEARNING_TUTOR',
+    employmentStatus: 'Pamong Belajar',
+    scopeDescription: 'Pengelolaan RPP/Modul Ajar, Jurnal Mengajar, Presensi, Asesmen, Rapor, dan Asisten AI.',
+  },
+  {
+    key: 'pamong_2',
+    username: 'pamong2',
+    fullName: 'Pamong Belajar 2 (Paket B)',
+    role: 'LEARNING_TUTOR',
+    employmentStatus: 'Pamong Belajar',
+    scopeDescription: 'Pengelolaan RPP/Modul Ajar, Jurnal Mengajar, Presensi, Asesmen, Rapor, dan Asisten AI.',
+  },
+  {
+    key: 'pamong_3',
+    username: 'pamong3',
+    fullName: 'Pamong Belajar 3 (Paket C)',
+    role: 'LEARNING_TUTOR',
+    employmentStatus: 'Pamong Belajar',
+    scopeDescription: 'Pengelolaan RPP/Modul Ajar, Jurnal Mengajar, Presensi, Asesmen, Rapor, dan Asisten AI.',
+  },
+  {
+    key: 'pamong_4',
+    username: 'pamong4',
+    fullName: 'Pamong Belajar 4 (Vokasi & Pemberdayaan)',
+    role: 'LEARNING_TUTOR',
+    employmentStatus: 'Pamong Belajar',
+    scopeDescription: 'Pengelolaan RPP/Modul Ajar, Jurnal Mengajar, Presensi, Asesmen, Rapor, dan Asisten AI.',
+  },
+  {
+    key: 'guru_1',
+    username: 'guru1',
+    fullName: 'Guru / Tutor 1 (Mata Pelajaran Umum)',
+    role: 'TEACHER',
+    employmentStatus: 'Guru / Tutor',
+    scopeDescription: 'Penyusunan RPP, Jurnal Mengajar harian, Presensi siswa, input asesmen/nilai, dan Rapor.',
+  },
+  {
+    key: 'guru_2',
+    username: 'guru2',
+    fullName: 'Guru / Tutor 2 (Keterampilan & Muatan Lokal)',
+    role: 'TEACHER',
+    employmentStatus: 'Guru / Tutor',
+    scopeDescription: 'Penyusunan RPP, Jurnal Mengajar harian, Presensi siswa, input asesmen/nilai, dan Rapor.',
+  },
+];
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: 'Super Administrator',
@@ -134,11 +225,15 @@ export interface InstitutionProfile extends BaseEntity {
 
 export interface UserAccount extends BaseEntity {
   uid: string;
+  username?: string;
   email: string;
+  contactEmail?: string;
   fullName: string;
   role: UserRole;
   nip: string;
   employmentStatus: string;
+  phone?: string;
+  bio?: string;
   active: boolean;
   assignedSubjects: string[];
   assignedGroups: string[];

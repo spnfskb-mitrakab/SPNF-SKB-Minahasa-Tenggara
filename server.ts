@@ -1,30 +1,32 @@
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { initializeApp as initAdminApp, getApps, getApp } from 'firebase-admin/app';
-import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  batchCreatePresetsByAdmin,
+  bootstrapInitialSystem,
+  changeOwnPasswordByUser,
+  createAccountByAdmin,
+  createCollectionDocument,
+  deleteCollectionDocument,
+  getCollectionDocument,
+  getPublicInstitutionBranding,
+  isBootstrapNeeded,
+  listAllUsers,
+  listCollectionDocuments,
+  loginWithUsernamePassword,
+  resetPasswordByAdmin,
+  updateCollectionDocument,
+  updateOwnProfileByUser,
+  updateUserByAdmin,
+  verifySessionToken,
+  type ServerUserProfile,
+  type ServerUserRole,
+} from './server/dbStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// Load Firebase projectId safely for verifyIdToken (needs no IAM)
-let firebaseProjectId = '';
-try {
-  const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
-  if (fs.existsSync(cfgPath)) {
-    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-    firebaseProjectId = raw.projectId || '';
-  }
-} catch (err) {
-  console.error('Failed to read firebase-applet-config.json:', err);
-}
-
-const adminApp = firebaseProjectId
-  ? (getApps().length ? getApp() : initAdminApp({ projectId: firebaseProjectId }))
-  : null;
 
 const getGeminiClient = () => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -42,10 +44,7 @@ const getGeminiClient = () => {
 };
 
 interface AuthenticatedRequest extends Request {
-  user?: {
-    uid: string;
-    email: string;
-  };
+  user?: ServerUserProfile;
 }
 
 // In-memory sliding window rate limiter for AI endpoints (max 30 req / 15 min per uid)
@@ -68,36 +67,47 @@ function aiRateLimiter(req: AuthenticatedRequest, res: Response, next: NextFunct
   next();
 }
 
-async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  try {
-    if (!adminApp) {
-      res.status(503).json({ error: 'Konfigurasi autentikasi server belum siap.' });
-      return;
-    }
-    const authHeader = req.headers.authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'Autentikasi diperlukan. Token tidak ditemukan.' });
-      return;
-    }
-    const token = authHeader.slice(7).trim();
-    if (!token) {
-      res.status(401).json({ error: 'Token autentikasi tidak valid.' });
-      return;
-    }
-    const decoded = await getAdminAuth(adminApp).verifyIdToken(token);
-    if (!decoded.email_verified) {
-      res.status(403).json({ error: 'Email akun Google belum terverifikasi.' });
-      return;
-    }
-    req.user = {
-      uid: decoded.uid,
-      email: decoded.email || '',
-    };
-    next();
-  } catch (err) {
-    console.error('Auth verification error:', err);
-    res.status(401).json({ error: 'Sesi autentikasi tidak valid atau telah kedaluwarsa.' });
+function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Autentikasi diperlukan. Token tidak ditemukan.' });
+    return;
   }
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    res.status(401).json({ error: 'Token autentikasi tidak valid.' });
+    return;
+  }
+  const user = verifySessionToken(token);
+  if (!user) {
+    res.status(401).json({ error: 'Sesi autentikasi tidak valid atau telah kedaluwarsa.' });
+    return;
+  }
+  req.user = user;
+  next();
+}
+
+function requireRole(...roles: ServerUserRole[]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Autentikasi diperlukan.' });
+      return;
+    }
+    if (!roles.includes(req.user.role)) {
+      res.status(403).json({ error: 'Peran Anda tidak memiliki izin untuk aksi ini.' });
+      return;
+    }
+    next();
+  };
+}
+
+function sendRouteError(res: Response, err: unknown, fallbackMessage: string) {
+  const statusCode =
+    typeof err === 'object' && err !== null && 'statusCode' in err
+      ? Number((err as { statusCode: unknown }).statusCode) || 400
+      : 400;
+  const message = err instanceof Error ? err.message : fallbackMessage;
+  res.status(statusCode).json({ error: message || fallbackMessage });
 }
 
 function safeStr(val: unknown, maxLen = 4000): string {
@@ -117,7 +127,12 @@ Aturan Wajib:
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
+  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
   app.use((err: unknown, _req: Request, res: Response, next: (e?: unknown) => void) => {
     if (err instanceof SyntaxError && 'body' in (err as object)) {
       res.status(400).json({ error: 'Format payload JSON tidak valid.' });
@@ -128,6 +143,210 @@ async function startServer() {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, service: 'simpel-skb-mitra' });
+  });
+
+  // ============================================================
+  // Native Server-Side Username & Password Auth + User Endpoints
+  // ============================================================
+
+  app.get('/api/auth/status', (_req: Request, res: Response) => {
+    try {
+      res.json({
+        bootstrapNeeded: isBootstrapNeeded(),
+        publicInstitution: getPublicInstitutionBranding(),
+      });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal memeriksa status aktivasi sistem.');
+    }
+  });
+
+  app.post('/api/auth/bootstrap', (req: Request, res: Response) => {
+    try {
+      const result = bootstrapInitialSystem({
+        superAdminUsername: safeStr(req.body?.superAdminUsername, 40),
+        superAdminName: safeStr(req.body?.superAdminName, 150),
+        superAdminPassword: String(req.body?.superAdminPassword || ''),
+        includeInstitutionalPresets: Boolean(req.body?.includeInstitutionalPresets),
+        presetAccounts: Array.isArray(req.body?.presetAccounts) ? req.body.presetAccounts : [],
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal mengaktifkan akun awal lembaga.');
+    }
+  });
+
+  app.post('/api/auth/login', (req: Request, res: Response) => {
+    try {
+      const username = safeStr(req.body?.username, 120);
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      if (!username || !password) {
+        res.status(400).json({ error: 'Username dan kata sandi wajib diisi.' });
+        return;
+      }
+      const result = loginWithUsernamePassword(username, password);
+      res.json(result);
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal memverifikasi username dan kata sandi.');
+    }
+  });
+
+  app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    res.json({ user: req.user });
+  });
+
+  app.put('/api/auth/profile', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = updateOwnProfileByUser(req.user!.uid, {
+        fullName: safeStr(req.body?.fullName, 150),
+        nip: typeof req.body?.nip === 'string' ? req.body.nip : undefined,
+        employmentStatus: typeof req.body?.employmentStatus === 'string' ? req.body.employmentStatus : undefined,
+        contactEmail: typeof req.body?.contactEmail === 'string' ? req.body.contactEmail : undefined,
+        phone: typeof req.body?.phone === 'string' ? req.body.phone : undefined,
+        bio: typeof req.body?.bio === 'string' ? req.body.bio : undefined,
+      });
+      res.json({ user: updated });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal memperbarui profil pribadi.');
+    }
+  });
+
+  app.put('/api/auth/password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+      const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+      changeOwnPasswordByUser(req.user!.uid, currentPassword, newPassword);
+      res.json({ ok: true });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal memperbarui kata sandi.');
+    }
+  });
+
+  app.get(
+    '/api/auth/users',
+    requireAuth,
+    requireRole('SUPER_ADMIN', 'HEAD_OF_INSTITUTION', 'ACADEMIC_ADMIN'),
+    (_req: AuthenticatedRequest, res: Response) => {
+      try {
+        res.json({ users: listAllUsers() });
+      } catch (err) {
+        sendRouteError(res, err, 'Gagal memuat daftar pengguna.');
+      }
+    }
+  );
+
+  app.post('/api/auth/users', requireAuth, requireRole('SUPER_ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const created = createAccountByAdmin(
+        {
+          username: safeStr(req.body?.username, 40),
+          password: typeof req.body?.password === 'string' ? req.body.password : '',
+          fullName: safeStr(req.body?.fullName, 150),
+          role: req.body?.role,
+          nip: safeStr(req.body?.nip, 64),
+          employmentStatus: safeStr(req.body?.employmentStatus, 80),
+          contactEmail: safeStr(req.body?.contactEmail, 160),
+          phone: safeStr(req.body?.phone, 40),
+          assignedSubjects: Array.isArray(req.body?.assignedSubjects) ? req.body.assignedSubjects : [],
+          assignedGroups: Array.isArray(req.body?.assignedGroups) ? req.body.assignedGroups : [],
+          active: req.body?.active !== false,
+        },
+        req.user!
+      );
+      res.status(201).json({ user: created });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal membuat akun pengguna.');
+    }
+  });
+
+  app.post(
+    '/api/auth/bootstrap-presets',
+    requireAuth,
+    requireRole('SUPER_ADMIN'),
+    (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const items = Array.isArray(req.body?.items) ? req.body.items : [];
+        const result = batchCreatePresetsByAdmin(items, req.user!);
+        res.json(result);
+      } catch (err) {
+        sendRouteError(res, err, 'Gagal membuat akun standar lembaga.');
+      }
+    }
+  );
+
+  app.put('/api/auth/users/:uid', requireAuth, requireRole('SUPER_ADMIN'), (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updated = updateUserByAdmin(req.params.uid, req.body || {}, req.user!);
+      res.json({ user: updated });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal memperbarui data pengguna.');
+    }
+  });
+
+  app.put(
+    '/api/auth/users/:uid/password',
+    requireAuth,
+    requireRole('SUPER_ADMIN'),
+    (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+        resetPasswordByAdmin(req.params.uid, newPassword, req.user!);
+        res.json({ ok: true });
+      } catch (err) {
+        sendRouteError(res, err, 'Gagal mengatur ulang kata sandi pengguna.');
+      }
+    }
+  );
+
+  // ============================================================
+  // Server-Side RBAC Document CRUD Endpoints
+  // ============================================================
+
+  app.get('/api/db/:collection', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const items = listCollectionDocuments(req.params.collection, req.user!);
+      res.json({ items });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal membaca data koleksi.');
+    }
+  });
+
+  app.get('/api/db/:collection/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const item = getCollectionDocument(req.params.collection, req.params.id, req.user!);
+      res.json({ item });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal membaca dokumen.');
+    }
+  });
+
+  app.post('/api/db/:collection', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const requestedId = typeof req.body?.id === 'string' ? req.body.id : undefined;
+      const body = req.body?.data && typeof req.body.data === 'object' ? req.body.data : req.body;
+      const item = createCollectionDocument(req.params.collection, requestedId, body || {}, req.user!);
+      res.status(201).json({ item });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal menyimpan dokumen baru.');
+    }
+  });
+
+  app.patch('/api/db/:collection/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const updates = req.body?.data && typeof req.body.data === 'object' ? req.body.data : req.body;
+      const item = updateCollectionDocument(req.params.collection, req.params.id, updates || {}, req.user!);
+      res.json({ item });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal memperbarui dokumen.');
+    }
+  });
+
+  app.delete('/api/db/:collection/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    try {
+      deleteCollectionDocument(req.params.collection, req.params.id, req.user!);
+      res.json({ ok: true });
+    } catch (err) {
+      sendRouteError(res, err, 'Gagal menghapus dokumen.');
+    }
   });
 
   // 1. AI Generate Lesson Plan (RPP / Modul Ajar)

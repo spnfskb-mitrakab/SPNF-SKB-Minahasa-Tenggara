@@ -21,6 +21,7 @@ import { HeadDashboardModule } from './modules/head-dashboard/HeadDashboardModul
 import { InstitutionModule } from './modules/institution/InstitutionModule';
 import { JournalsModule } from './modules/journals/JournalsModule';
 import { LessonPlansModule } from './modules/lesson-plans/LessonPlansModule';
+import { ProfileModule } from './modules/profile/ProfileModule';
 import { ReportsModule } from './modules/reports/ReportsModule';
 import { SchedulesModule } from './modules/schedules/SchedulesModule';
 import { StudentsModule } from './modules/students/StudentsModule';
@@ -323,6 +324,8 @@ function AuthenticatedApp() {
       )}
 
       {activeModule === 'audit-logs' && canAccessModule && <AuditLogsModule />}
+
+      {activeModule === 'profile' && <ProfileModule groups={groups} subjects={subjects} />}
     </LayoutShell>
   );
 }

@@ -1,30 +1,62 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut as fbSignOut, type User } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../config/firebase';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
-  BOOTSTRAP_SUPER_ADMIN_EMAIL,
+  normalizeUsername,
   type InstitutionProfile,
   type UserAccount,
-  type UserInvite,
   type UserRole,
 } from '../types';
-import {
-  ensureBaseInstitutionStructure,
-  fetchDocument,
-  logAudit,
-  syncStaffDirectory,
-} from '../services/firestoreService';
+import { fetchDocument, notifyCollectionUpdated } from '../services/firestoreService';
+import { getSessionToken, setSessionToken } from '../services/sessionToken';
 
 export type AuthAccessState = 'LOADING' | 'UNAUTHENTICATED' | 'UNREGISTERED' | 'INACTIVE' | 'READY';
 
+export interface ActivateInitialAccountsInput {
+  superAdminUsername: string;
+  superAdminName: string;
+  superAdminPassword: string;
+  includeInstitutionalPresets: boolean;
+  presetAccounts: Array<{
+    username: string;
+    fullName: string;
+    role: UserRole;
+    employmentStatus: string;
+    password: string;
+  }>;
+}
+
+export interface ActivateInitialAccountsResult {
+  createdPresets: string[];
+  failedPresets: Array<{ username: string; errorMessage: string }>;
+}
+
+export interface UpdateOwnProfileInput {
+  fullName: string;
+  nip: string;
+  employmentStatus: string;
+  contactEmail: string;
+  phone: string;
+  bio: string;
+}
+
+export interface PublicInstitutionBranding {
+  name: string;
+  city: string;
+  documentHeaderNote: string;
+  logoDataUrl: string;
+}
+
 interface AuthContextValue {
-  firebaseUser: User | null;
   userProfile: UserAccount | null;
   institution: InstitutionProfile | null;
+  publicInstitution: PublicInstitutionBranding | null;
   accessState: AuthAccessState;
   authError: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signingIn: boolean;
+  bootstrapNeeded: boolean;
+  signInWithUsernamePassword: (usernameOrEmail: string, password: string) => Promise<boolean>;
+  activateInitialAccounts: (input: ActivateInitialAccountsInput) => Promise<ActivateInitialAccountsResult>;
+  updateOwnProfile: (input: UpdateOwnProfileInput) => Promise<void>;
+  changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshInstitution: () => Promise<void>;
@@ -32,12 +64,17 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  firebaseUser: null,
   userProfile: null,
   institution: null,
+  publicInstitution: null,
   accessState: 'LOADING',
   authError: null,
-  signInWithGoogle: async () => {},
+  signingIn: false,
+  bootstrapNeeded: false,
+  signInWithUsernamePassword: async () => false,
+  activateInitialAccounts: async () => ({ createdPresets: [], failedPresets: [] }),
+  updateOwnProfile: async () => {},
+  changeOwnPassword: async () => {},
   signOut: async () => {},
   refreshProfile: async () => {},
   refreshInstitution: async () => {},
@@ -45,224 +82,238 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserAccount | null>(null);
   const [institution, setInstitution] = useState<InstitutionProfile | null>(null);
+  const [publicInstitution, setPublicInstitution] = useState<PublicInstitutionBranding | null>(null);
   const [accessState, setAccessState] = useState<AuthAccessState>('LOADING');
   const [authError, setAuthError] = useState<string | null>(null);
-  const justSignedInRef = useRef(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [bootstrapNeeded, setBootstrapNeeded] = useState(false);
+
+  const checkBootstrapStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/status', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      setBootstrapNeeded(Boolean(data?.bootstrapNeeded));
+      if (data?.publicInstitution) {
+        setPublicInstitution(data.publicInstitution as PublicInstitutionBranding);
+      }
+    } catch {
+      setBootstrapNeeded(false);
+    }
+  }, []);
 
   const loadInstitution = useCallback(async () => {
     try {
       const inst = await fetchDocument<InstitutionProfile>('institution', 'main');
       setInstitution(inst);
+      if (inst) {
+        setPublicInstitution({
+          name: inst.name || 'SPNF SKB Minahasa Tenggara',
+          city: inst.city || '',
+          documentHeaderNote: inst.documentHeaderNote || '',
+          logoDataUrl: inst.logoDataUrl || '',
+        });
+      }
     } catch {
       // non-fatal if not initialized yet
     }
   }, []);
 
-  const resolveUserProfile = useCallback(
-    async (fbUser: User) => {
-      setAuthError(null);
-      const email = (fbUser.email || '').trim().toLowerCase();
-      if (!email || !fbUser.emailVerified) {
-        setAuthError('Akun Google harus memiliki alamat email yang terverifikasi.');
-        setAccessState('UNREGISTERED');
-        return;
-      }
-
-      const userRef = doc(db, 'users', fbUser.uid);
-      let userSnap;
-      try {
-        userSnap = await getDoc(userRef);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, `users/${fbUser.uid}`);
-      }
-
-      if (userSnap.exists()) {
-        const profile = { id: userSnap.id, ...userSnap.data() } as UserAccount;
-        if (!profile.active || profile.status === 'INACTIVE') {
-          justSignedInRef.current = false;
-          setUserProfile(profile);
-          setAccessState('INACTIVE');
-          return;
-        }
-        setUserProfile(profile);
-        await syncStaffDirectory(profile);
-        await ensureBaseInstitutionStructure(fbUser.uid, profile.role);
-        await loadInstitution();
-        if (justSignedInRef.current) {
-          justSignedInRef.current = false;
-          await logAudit({
-            userId: fbUser.uid,
-            userEmail: email,
-            userRole: profile.role,
-            action: 'LOGIN',
-            recordType: 'users',
-            recordId: fbUser.uid,
-            summary: `Masuk ke sistem (${profile.role})`,
-          });
-        }
-        setAccessState('READY');
-        return;
-      }
-
-      // If bootstrapped Super Admin signs in for the first time
-      if (email === BOOTSTRAP_SUPER_ADMIN_EMAIL) {
-        const newProfile: Omit<UserAccount, 'id'> = {
-          uid: fbUser.uid,
-          email,
-          fullName: fbUser.displayName || 'Super Administrator SKB',
-          role: 'SUPER_ADMIN',
-          nip: '',
-          employmentStatus: 'Administrator Sistem',
-          active: true,
-          assignedSubjects: [],
-          assignedGroups: [],
-          status: 'ACTIVE',
-        };
-        try {
-          await setDoc(userRef, {
-            ...newProfile,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-            createdBy: fbUser.uid,
-            updatedBy: fbUser.uid,
-          });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `users/${fbUser.uid}`);
-        }
-        const saved = { id: fbUser.uid, ...newProfile } as UserAccount;
-        await syncStaffDirectory(saved);
-        await ensureBaseInstitutionStructure(fbUser.uid, 'SUPER_ADMIN');
-        await loadInstitution();
-        await logAudit({
-          userId: fbUser.uid,
-          userEmail: email,
-          userRole: 'SUPER_ADMIN',
-          action: 'LOGIN',
-          recordType: 'users',
-          recordId: fbUser.uid,
-          summary: 'Aktivasi awal akun Super Administrator SIMPEL SKB MITRA',
-        });
-        setUserProfile(saved);
-        setAccessState('READY');
-        return;
-      }
-
-      // Check pre-registered user invite by email
-      const inviteRef = doc(db, 'user_invites', email);
-      let inviteSnap;
-      try {
-        inviteSnap = await getDoc(inviteRef);
-      } catch {
-        inviteSnap = null;
-      }
-
-      if (inviteSnap && inviteSnap.exists()) {
-        const invite = inviteSnap.data() as UserInvite;
-        if (invite.status === 'PENDING' && invite.active) {
-          const newProfile: Omit<UserAccount, 'id'> = {
-            uid: fbUser.uid,
-            email,
-            fullName: invite.fullName || fbUser.displayName || email,
-            role: invite.role,
-            nip: invite.nip || '',
-            employmentStatus: invite.employmentStatus || '',
-            active: invite.active,
-            assignedSubjects: invite.assignedSubjects || [],
-            assignedGroups: invite.assignedGroups || [],
-            status: invite.active ? 'ACTIVE' : 'INACTIVE',
-          };
-          try {
-            await setDoc(userRef, {
-              ...newProfile,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-              createdBy: fbUser.uid,
-              updatedBy: fbUser.uid,
-            });
-            await updateDoc(inviteRef, {
-              claimed: true,
-              status: 'CLAIMED',
-              updatedAt: serverTimestamp(),
-              updatedBy: fbUser.uid,
-            });
-          } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, `users/${fbUser.uid}`);
-          }
-          const saved = { id: fbUser.uid, ...newProfile } as UserAccount;
-          await syncStaffDirectory(saved);
-          await ensureBaseInstitutionStructure(fbUser.uid, saved.role);
-          await loadInstitution();
-          await logAudit({
-            userId: fbUser.uid,
-            userEmail: email,
-            userRole: saved.role,
-            action: 'LOGIN',
-            recordType: 'users',
-            recordId: fbUser.uid,
-            summary: `Klaim akun terundang (${saved.role})`,
-          });
-          setUserProfile(saved);
-          setAccessState('READY');
-          return;
-        }
-      }
-
-      // Not registered / not invited
-      justSignedInRef.current = false;
-      setUserProfile(null);
-      setAccessState('UNREGISTERED');
-    },
-    [loadInstitution]
-  );
-
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      setFirebaseUser(fbUser);
-      if (!fbUser) {
-        justSignedInRef.current = false;
-        setUserProfile(null);
-        setInstitution(null);
-        setAccessState('UNAUTHENTICATED');
-        return;
-      }
-      setAccessState('LOADING');
-      try {
-        await resolveUserProfile(fbUser);
-      } catch (err) {
-        justSignedInRef.current = false;
-        setAuthError(err instanceof Error ? err.message : 'Gagal memuat profil pengguna.');
+    let active = true;
+    const init = async () => {
+      await checkBootstrapStatus();
+      if (active) {
         setAccessState('UNAUTHENTICATED');
       }
-    });
-    return () => unsub();
-  }, [resolveUserProfile]);
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [checkBootstrapStatus]);
 
-  const signInWithGoogle = async () => {
+  const signInWithUsernamePassword = async (usernameOrEmail: string, password: string): Promise<boolean> => {
+    if (signingIn) return false;
+    const cleanInput = normalizeUsername(usernameOrEmail);
+    if (!cleanInput || !password) {
+      setAuthError('Username dan kata sandi wajib diisi.');
+      return false;
+    }
+
     setAuthError(null);
-    justSignedInRef.current = true;
+    setSigningIn(true);
     try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      justSignedInRef.current = false;
-      const msg = err instanceof Error ? err.message : 'Gagal masuk dengan Google.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError(msg);
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: cleanInput, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 403) {
+          setAccessState('INACTIVE');
+        }
+        setAuthError(data?.error || 'Username atau kata sandi tidak sesuai.');
+        return false;
       }
+
+      setSessionToken(data.token);
+      setUserProfile(data.user as UserAccount);
+      setBootstrapNeeded(false);
+      await loadInstitution();
+      setAccessState('READY');
+      return true;
+    } catch {
+      setAuthError('Gagal terhubung ke server autentikasi. Periksa koneksi lalu coba lagi.');
+      return false;
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const activateInitialAccounts = async (
+    input: ActivateInitialAccountsInput
+  ): Promise<ActivateInitialAccountsResult> => {
+    const cleanUsername = normalizeUsername(input.superAdminUsername);
+    const cleanName = input.superAdminName.trim();
+    if (cleanUsername.length < 3) {
+      throw new Error('Username Super Admin minimal 3 karakter.');
+    }
+    if (cleanName.length < 2) {
+      throw new Error('Nama lengkap Super Admin minimal 2 karakter.');
+    }
+    if (!input.superAdminPassword || input.superAdminPassword.length < 6) {
+      throw new Error('Kata sandi Super Admin minimal 6 karakter.');
+    }
+
+    setAuthError(null);
+    setSigningIn(true);
+    try {
+      const res = await fetch('/api/auth/bootstrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          superAdminUsername: cleanUsername,
+          superAdminName: cleanName,
+          superAdminPassword: input.superAdminPassword,
+          includeInstitutionalPresets: input.includeInstitutionalPresets,
+          presetAccounts: input.presetAccounts,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Gagal mengaktifkan akun awal lembaga.');
+      }
+
+      setSessionToken(data.token);
+      setUserProfile(data.user as UserAccount);
+      setBootstrapNeeded(false);
+      await loadInstitution();
+      setAccessState('READY');
+
+      return {
+        createdPresets: Array.isArray(data.createdPresets) ? data.createdPresets : [],
+        failedPresets: Array.isArray(data.failedPresets) ? data.failedPresets : [],
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan akun awal lembaga.';
+      setAuthError(msg);
+      throw new Error(msg);
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const updateOwnProfile = async (input: UpdateOwnProfileInput): Promise<void> => {
+    const token = getSessionToken();
+    if (!token || !userProfile) {
+      throw new Error('Sesi pengguna tidak ditemukan.');
+    }
+    const cleanName = input.fullName.trim();
+    if (cleanName.length < 2) {
+      throw new Error('Nama lengkap minimal 2 karakter.');
+    }
+
+    const res = await fetch('/api/auth/profile', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        fullName: cleanName.slice(0, 150),
+        nip: input.nip.trim().slice(0, 64),
+        employmentStatus: input.employmentStatus.trim().slice(0, 80),
+        contactEmail: input.contactEmail.trim().slice(0, 160),
+        phone: input.phone.trim().slice(0, 40),
+        bio: input.bio.trim().slice(0, 400),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || 'Gagal memperbarui profil pribadi.');
+    }
+
+    setUserProfile(data.user as UserAccount);
+    notifyCollectionUpdated('users');
+    notifyCollectionUpdated('staff_directory');
+  };
+
+  const changeOwnPassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+    const token = getSessionToken();
+    if (!token || !userProfile) {
+      throw new Error('Sesi pengguna tidak valid.');
+    }
+    if (!currentPassword) {
+      throw new Error('Kata sandi saat ini wajib diisi.');
+    }
+    if (!newPassword || newPassword.length < 6) {
+      throw new Error('Kata sandi baru minimal 6 karakter.');
+    }
+
+    const res = await fetch('/api/auth/password', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || 'Gagal memperbarui kata sandi.');
     }
   };
 
   const signOut = async () => {
-    await fbSignOut(auth);
+    setSessionToken(null);
+    setAuthError(null);
     setUserProfile(null);
+    setInstitution(null);
     setAccessState('UNAUTHENTICATED');
+    void checkBootstrapStatus();
   };
 
   const refreshProfile = async () => {
-    if (firebaseUser) {
-      await resolveUserProfile(firebaseUser);
+    const token = getSessionToken();
+    if (!token) return;
+    try {
+      const res = await fetch('/api/auth/me', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        await signOut();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (data?.user) {
+        setUserProfile(data.user as UserAccount);
+      }
+    } catch {
+      // ignore transient network errors
     }
   };
 
@@ -277,12 +328,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        firebaseUser,
         userProfile,
         institution,
+        publicInstitution,
         accessState,
         authError,
-        signInWithGoogle,
+        signingIn,
+        bootstrapNeeded,
+        signInWithUsernamePassword,
+        activateInitialAccounts,
+        updateOwnProfile,
+        changeOwnPassword,
         signOut,
         refreshProfile,
         refreshInstitution: loadInstitution,

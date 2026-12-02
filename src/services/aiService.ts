@@ -1,6 +1,5 @@
-import { auth, db } from '../config/firebase';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { generateId, logAudit } from './firestoreService';
+import { createDocument, logAudit } from './firestoreService';
+import { getSessionToken } from './sessionToken';
 import type { UserRole } from '../types';
 
 async function callAiEndpoint<T>(
@@ -8,7 +7,7 @@ async function callAiEndpoint<T>(
   payload: Record<string, unknown>,
   userMeta: { uid: string; email: string; role: UserRole; featureType: string; promptSummary: string }
 ): Promise<T> {
-  const token = await auth.currentUser?.getIdToken();
+  const token = getSessionToken();
   if (!token) {
     throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
   }
@@ -23,18 +22,20 @@ async function callAiEndpoint<T>(
   });
 
   const data = await res.json().catch(() => ({}));
-  const genId = generateId('ai_generations');
 
   if (!res.ok) {
     try {
-      await setDoc(doc(db, 'ai_generations', genId), {
-        userId: userMeta.uid,
-        userRole: userMeta.role,
-        featureType: userMeta.featureType,
-        promptSummary: userMeta.promptSummary.slice(0, 400),
-        status: 'FAILED',
-        createdAt: serverTimestamp(),
-      });
+      await createDocument(
+        'ai_generations',
+        {
+          userId: userMeta.uid,
+          userRole: userMeta.role,
+          featureType: userMeta.featureType,
+          promptSummary: userMeta.promptSummary.slice(0, 400),
+          status: 'FAILED',
+        },
+        userMeta.uid
+      );
     } catch {
       // non-blocking
     }
@@ -42,14 +43,17 @@ async function callAiEndpoint<T>(
   }
 
   try {
-    await setDoc(doc(db, 'ai_generations', genId), {
-      userId: userMeta.uid,
-      userRole: userMeta.role,
-      featureType: userMeta.featureType,
-      promptSummary: userMeta.promptSummary.slice(0, 400),
-      status: 'COMPLETED',
-      createdAt: serverTimestamp(),
-    });
+    const genId = await createDocument(
+      'ai_generations',
+      {
+        userId: userMeta.uid,
+        userRole: userMeta.role,
+        featureType: userMeta.featureType,
+        promptSummary: userMeta.promptSummary.slice(0, 400),
+        status: 'COMPLETED',
+      },
+      userMeta.uid
+    );
     await logAudit({
       userId: userMeta.uid,
       userEmail: userMeta.email,

@@ -7,9 +7,21 @@
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
-    background-color: #F5F7FB;
+    background-color: #F4F7FC;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.08) 0px, transparent 48%),
+      radial-gradient(at 95% 5%, rgba(13, 148, 136, 0.08) 0px, transparent 44%),
+      radial-gradient(at 80% 95%, rgba(245, 158, 11, 0.06) 0px, transparent 48%);
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
     color: #0F172A;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
@@ -23,9 +35,29 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
+  html,
+  body,
+  #root,
+  #root > div,
+  main {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
   body {
     background: #FFFFFF !important;
+    background-image: none !important;
     color: #000000 !important;
   }
   .no-print {

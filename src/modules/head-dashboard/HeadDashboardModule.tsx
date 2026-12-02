@@ -960,12 +960,14 @@ export function HeadDashboardModule({
           value={analytics.totalEducators}
           subtext={`Guru: ${analytics.totalTeachers} · Pamong: ${analytics.totalTutors}`}
           icon={<Users className="h-4 w-4" />}
+          accent="teal"
         />
         <StatCard
           label="Peserta Didik Aktif"
           value={analytics.totalActiveStudents}
           subtext={`Total terdaftar: ${analytics.totalAllStudents} siswa`}
           icon={<GraduationCap className="h-4 w-4" />}
+          accent="blue"
         />
         <StatCard
           label="Kehadiran Belajar"
@@ -976,6 +978,7 @@ export function HeadDashboardModule({
               : `${analytics.attendance.totalSessions} sesi tercatat`
           }
           icon={<ClipboardCheck className="h-4 w-4" />}
+          accent="emerald"
         />
         <StatCard
           label="Ketuntasan RPP"
@@ -986,12 +989,14 @@ export function HeadDashboardModule({
           }
           subtext={`${analytics.lessonPlans.approved} disetujui dari ${analytics.lessonPlans.total} RPP`}
           icon={<BookOpen className="h-4 w-4" />}
+          accent="indigo"
         />
         <StatCard
           label="Jurnal & Asesmen"
           value={`${analytics.journals.approved} / ${analytics.journals.total}`}
           subtext={`${analytics.assessments.totalInstruments} asesmen (${analytics.assessments.completionPct ?? 0}% skor)`}
           icon={<Award className="h-4 w-4" />}
+          accent="amber"
         />
       </div>
 
@@ -1055,17 +1060,23 @@ export function HeadDashboardModule({
                     analytics.totalActiveStudents > 0
                       ? Math.round((count / analytics.totalActiveStudents) * 1000) / 10
                       : 0;
+                  const barColor =
+                    code === 'PAKET_A'
+                      ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                      : code === 'PAKET_B'
+                        ? 'bg-gradient-to-r from-blue-600 to-sky-400'
+                        : 'bg-gradient-to-r from-indigo-600 to-violet-500';
                   return (
                     <div key={code}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-700">{PROGRAM_LABELS[code]}</span>
+                        <span className="font-semibold text-slate-700">{PROGRAM_LABELS[code]}</span>
                         <span className="font-mono font-semibold text-slate-900 tabular-nums">
                           {count} siswa ({pct}%)
                         </span>
                       </div>
-                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
-                          className="h-full rounded-full bg-[#17365D] transition-all"
+                          className={`h-full rounded-full transition-all ${barColor}`}
                           style={{ width: `${Math.min(100, pct)}%` }}
                         />
                       </div>
@@ -1902,29 +1913,37 @@ export function HeadDashboardModule({
                     type="button"
                     onClick={async () => {
                       if (!userProfile) return;
-                      await updateDocument(
-                        'reports',
-                        previewReport.id,
-                        {
-                          status: 'APPROVED',
-                          approvedBy: userProfile.uid,
-                          reviewNote: reviewNoteInput.trim(),
-                        },
-                        userProfile.uid
-                      );
-                      await logAudit({
-                        userId: userProfile.uid,
-                        userEmail: userProfile.email,
-                        userRole: userProfile.role,
-                        action: 'APPROVE',
-                        recordType: 'reports',
-                        recordId: previewReport.id,
-                        summary: `Mengesahkan laporan institusional: ${previewReport.title || previewReport.id}`,
-                      });
-                      showToast('Laporan institusional disahkan', 'success');
-                      setPreviewReport(null);
+                      try {
+                        await updateDocument(
+                          'reports',
+                          previewReport.id,
+                          {
+                            status: 'APPROVED',
+                            approvedBy: userProfile.uid,
+                            reviewNote: reviewNoteInput.trim(),
+                          },
+                          userProfile.uid
+                        );
+                        await logAudit({
+                          userId: userProfile.uid,
+                          userEmail: userProfile.email,
+                          userRole: userProfile.role,
+                          action: 'APPROVE',
+                          recordType: 'reports',
+                          recordId: previewReport.id,
+                          summary: `Mengesahkan laporan institusional: ${previewReport.title || previewReport.id}`,
+                        });
+                        showToast('Laporan institusional disahkan', 'success');
+                        setPreviewReport(null);
+                      } catch (err) {
+                        showToast(
+                          'Gagal mengesahkan laporan',
+                          'error',
+                          err instanceof Error ? err.message : undefined
+                        );
+                      }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#17365D] px-4 py-2 font-semibold text-white hover:bg-[#1e4677]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#0D9488] px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95"
                   >
                     <Send className="h-3.5 w-3.5" />
                     Sahkan Laporan Final

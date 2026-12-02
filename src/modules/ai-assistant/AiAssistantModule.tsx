@@ -560,8 +560,42 @@ export function AiAssistantModule({
 
   const handleCopy = async () => {
     if (!resultText) return;
-    await navigator.clipboard.writeText(resultText);
-    showToast('Hasil draf disalin ke papan klip', 'success');
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(resultText);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = resultText;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (!copied) throw new Error('Clipboard tidak tersedia');
+      }
+      showToast('Hasil draf disalin ke papan klip', 'success');
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = resultText;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (copied) {
+          showToast('Hasil draf disalin ke papan klip', 'success');
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      showToast('Tidak dapat menyalin otomatis pada browser ini. Silakan salin manual dari kotak editor.', 'warning');
+    }
   };
 
   const exportPayload = {

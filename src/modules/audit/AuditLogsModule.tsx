@@ -21,9 +21,18 @@ const ACTION_LABELS: Record<AuditLog['action'], string> = {
 
 function formatAuditTime(createdAt: unknown): string {
   if (!createdAt) return '-';
+  if (typeof createdAt === 'string') {
+    const parsed = new Date(createdAt);
+    return Number.isNaN(parsed.getTime()) ? '-' : parsed.toLocaleString('id-ID');
+  }
   const secs = (createdAt as { seconds?: number })?.seconds;
   if (typeof secs === 'number') {
     return new Date(secs * 1000).toLocaleString('id-ID');
+  }
+  const iso = (createdAt as { iso?: string })?.iso;
+  if (typeof iso === 'string') {
+    const parsed = new Date(iso);
+    return Number.isNaN(parsed.getTime()) ? '-' : parsed.toLocaleString('id-ID');
   }
   return '-';
 }

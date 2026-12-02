@@ -191,7 +191,7 @@ export function DashboardModule({
                 <button
                   type="button"
                   onClick={() => onNavigate('journals')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e4677] whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 whitespace-nowrap"
                 >
                   <NotebookPen className="h-3.5 w-3.5" />
                   Isi Jurnal Mengajar
@@ -199,7 +199,7 @@ export function DashboardModule({
                 <button
                   type="button"
                   onClick={() => onNavigate('attendance')}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100/70 whitespace-nowrap"
                 >
                   <ClipboardCheck className="h-3.5 w-3.5" />
                   Catat Presensi
@@ -211,7 +211,7 @@ export function DashboardModule({
                 <button
                   type="button"
                   onClick={() => onNavigate('head-dashboard')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e4677] whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 whitespace-nowrap"
                 >
                   <Layers className="h-3.5 w-3.5" />
                   Dasbor Kepala SKB
@@ -219,7 +219,7 @@ export function DashboardModule({
                 <button
                   type="button"
                   onClick={() => onNavigate('reports')}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100/70 whitespace-nowrap"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   Rapor & Laporan
@@ -231,7 +231,7 @@ export function DashboardModule({
                 <button
                   type="button"
                   onClick={() => onNavigate('students')}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#17365D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e4677] whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 whitespace-nowrap"
                 >
                   <GraduationCap className="h-3.5 w-3.5" />
                   Kelola Siswa
@@ -239,7 +239,7 @@ export function DashboardModule({
                 <button
                   type="button"
                   onClick={() => onNavigate('academics')}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100/70 whitespace-nowrap"
                 >
                   <Layers className="h-3.5 w-3.5" />
                   Struktur Akademik
@@ -257,18 +257,21 @@ export function DashboardModule({
           value={activeStudents.length}
           subtext={`Total tercatat: ${students.length} siswa`}
           icon={<GraduationCap className="h-4 w-4" />}
+          accent="blue"
         />
         <StatCard
           label="Pendidik & Pamong"
           value={activeEducators.length}
           subtext="Akun pendidik aktif"
           icon={<Users className="h-4 w-4" />}
+          accent="teal"
         />
         <StatCard
           label="Rombongan Belajar"
           value={activeGroups.length}
           subtext="Paket A, B, dan C"
           icon={<Layers className="h-4 w-4" />}
+          accent="indigo"
         />
         <StatCard
           label="Tingkat Kehadiran"
@@ -279,28 +282,34 @@ export function DashboardModule({
               : 'Belum ada data presensi'
           }
           icon={<ClipboardCheck className="h-4 w-4" />}
+          accent="emerald"
         />
         <StatCard
           label="Jurnal & RPP"
           value={`${submittedJournals.length} / ${lessonPlans.length}`}
           subtext={`${pendingLessonPlans.length} RPP belum disetujui · ${assessments.length} asesmen`}
           icon={<BookOpen className="h-4 w-4" />}
+          accent="amber"
         />
       </div>
 
       {/* Charts & Analytical Summary */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Student Distribution by Program */}
-        <div className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-6 shadow-sm shadow-slate-900/[0.03] lg:col-span-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Distribusi Peserta Didik per Program</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Data peserta didik aktif berdasarkan program kesetaraan</p>
+              <h2 className="font-display text-sm font-bold text-slate-900">
+                Distribusi Peserta Didik per Program
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Data peserta didik aktif berdasarkan program kesetaraan
+              </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('students')}
-              className="text-xs font-medium text-[#2563EB] hover:underline whitespace-nowrap"
+              className="text-xs font-semibold text-[#2563EB] hover:underline whitespace-nowrap"
             >
               Kelola Siswa
             </button>
@@ -310,15 +319,21 @@ export function DashboardModule({
             {(['PAKET_A', 'PAKET_B', 'PAKET_C'] as const).map((code) => {
               const count = programCounts.counts[code];
               const widthPct = activeStudents.length > 0 ? Math.round((count / programCounts.maxVal) * 100) : 0;
+              const barColor =
+                code === 'PAKET_A'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                  : code === 'PAKET_B'
+                    ? 'bg-gradient-to-r from-blue-600 to-sky-400'
+                    : 'bg-gradient-to-r from-indigo-600 to-violet-500';
               return (
                 <div key={code}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700">{PROGRAM_LABELS[code]}</span>
+                    <span className="font-semibold text-slate-700">{PROGRAM_LABELS[code]}</span>
                     <span className="font-mono font-semibold text-slate-900 tabular-nums">{count} siswa</span>
                   </div>
-                  <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-[#17365D] transition-all duration-300"
+                      className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
@@ -329,35 +344,39 @@ export function DashboardModule({
         </div>
 
         {/* Attendance Trend & Academic Activity */}
-        <div className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-6">
+        <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-6 shadow-sm shadow-slate-900/[0.03] lg:col-span-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Tren Persentase Kehadiran Bulanan</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Dihitung otomatis dari rekap presensi yang wajib hadir</p>
+              <h2 className="font-display text-sm font-bold text-slate-900">
+                Tren Persentase Kehadiran Bulanan
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Dihitung otomatis dari rekap presensi yang wajib hadir
+              </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('attendance')}
-              className="text-xs font-medium text-[#2563EB] hover:underline whitespace-nowrap"
+              className="text-xs font-semibold text-[#0D9488] hover:underline whitespace-nowrap"
             >
               Lihat Rekap
             </button>
           </div>
 
           {monthlyAttendanceTrend.length === 0 ? (
-            <div className="mt-6 flex h-36 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">
+            <div className="mt-6 flex h-36 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-500">
               Belum ada catatan presensi untuk ditampilkan pada grafik tren.
             </div>
           ) : (
             <div className="mt-6 flex h-36 items-end gap-4 border-b border-slate-200 pb-2">
               {monthlyAttendanceTrend.map((pt) => (
                 <div key={pt.month} className="flex flex-1 flex-col items-center gap-1.5">
-                  <span className="font-mono text-[11px] font-semibold text-slate-700 tabular-nums">
+                  <span className="font-mono text-[11px] font-semibold text-teal-700 tabular-nums">
                     {pt.pct}%
                   </span>
-                  <div className="flex w-full max-w-[40px] items-end rounded-t bg-slate-100 h-24">
+                  <div className="flex w-full max-w-[42px] items-end rounded-t-lg bg-teal-50/80 h-24">
                     <div
-                      className="w-full rounded-t bg-[#0D9488] transition-all"
+                      className="w-full rounded-t-lg bg-gradient-to-t from-[#0D9488] to-[#2DD4BF] transition-all"
                       style={{ height: `${Math.max(4, pt.pct)}%` }}
                     />
                   </div>

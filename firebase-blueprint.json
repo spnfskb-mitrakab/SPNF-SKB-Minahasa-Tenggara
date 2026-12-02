@@ -30,11 +30,15 @@
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "maxLength": 40 },
         "email": { "type": "string", "maxLength": 160 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
         "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
         "role": { "type": "string", "enum": ["SUPER_ADMIN", "HEAD_OF_INSTITUTION", "ACADEMIC_ADMIN", "LEARNING_TUTOR", "TEACHER"] },
         "nip": { "type": "string", "maxLength": 64 },
         "employmentStatus": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 400 },
         "active": { "type": "boolean" },
         "assignedSubjects": { "type": "array" },
         "assignedGroups": { "type": "array" },
@@ -622,9 +626,24 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["academicYearId", "programCode", "includeDiagnosticInFinal", "formativeWeight", "summativeWeight", "passingGrade", "status", "createdAt", "updatedAt", "createdBy", "updatedBy"]
+    },
+    "BootstrapStatus": {
+      "title": "BootstrapStatus",
+      "description": "Status aktivasi awal akun Super Admin berbasis username.",
+      "type": "object",
+      "properties": {
+        "initialized": { "type": "boolean" },
+        "superAdminUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["initialized", "superAdminUid", "createdAt"]
     }
   },
   "firestore": {
+    "/bootstrap_status/{docId}": {
+      "schema": { "$ref": "#/entities/BootstrapStatus" },
+      "description": "Penanda aktivasi awal sistem akun lembaga (dibuat sekali)."
+    },
     "/institution/{docId}": {
       "schema": { "$ref": "#/entities/Institution" },
       "description": "Profil resmi lembaga SPNF SKB Minahasa Tenggara."

@@ -25,12 +25,22 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerified() {
+    function isEmailVerified() {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isPasswordAuth() {
+      return isSignedIn()
+        && ('firebase' in request.auth.token)
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isVerified() {
+      return isEmailVerified() || isPasswordAuth();
+    }
+
     function isBootstrappedSuperAdmin() {
-      return isVerified()
+      return isEmailVerified()
         && ('email' in request.auth.token)
         && request.auth.token.email is string
         && request.auth.token.email.lower() == 'spnfskbmitra25@gmail.com';
@@ -145,13 +155,17 @@ service cloud.firestore {
 
     function isValidUserAccount(data) {
       return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'active', 'status', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
-        && data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'nip', 'employmentStatus', 'active', 'assignedSubjects', 'assignedGroups', 'status', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
+        && data.keys().hasOnly(['uid', 'username', 'email', 'contactEmail', 'fullName', 'role', 'nip', 'employmentStatus', 'phone', 'bio', 'active', 'assignedSubjects', 'assignedGroups', 'status', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
         && isValidId(data.uid)
+        && optStr(data, 'username', 40)
         && validStr(data.email, 3, 160)
+        && optStr(data, 'contactEmail', 160)
         && validStr(data.fullName, 2, 150)
         && isValidRole(data.role)
         && optStr(data, 'nip', 64)
         && optStr(data, 'employmentStatus', 80)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'bio', 400)
         && data.active is bool
         && optStrArr(data, 'assignedSubjects', 50)
         && optStrArr(data, 'assignedGroups', 50)
@@ -596,25 +610,53 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /bootstrap_status/{docId} {
+      allow get: if docId == 'init';
+      allow list: if false;
+      allow create: if docId == 'init'
+        && isPasswordAuth()
+        && !exists(/databases/$(database)/documents/bootstrap_status/init)
+        && incoming().keys().hasAll(['initialized', 'superAdminUid', 'createdAt'])
+        && incoming().keys().hasOnly(['initialized', 'superAdminUid', 'createdAt'])
+        && incoming().initialized == true
+        && incoming().superAdminUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
     match /users/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isSuperAdmin() || isHead() || isAcademicAdmin());
       allow list: if isSuperAdmin() || isHead() || isAcademicAdmin();
       allow create: if isValidId(uid) && isVerified() && isValidUserAccount(incoming()) && validCreateMeta(incoming()) && incoming().uid == uid && (
         isSuperAdmin() ||
         (isBootstrappedSuperAdmin() && isOwner(uid) && incoming().role == 'SUPER_ADMIN' && incoming().active == true) ||
-        (isOwner(uid) && ('email' in request.auth.token) && request.auth.token.email is string
+        (isOwner(uid) && isPasswordAuth()
+          && !exists(/databases/$(database)/documents/bootstrap_status/init)
+          && existsAfter(/databases/$(database)/documents/bootstrap_status/init)
+          && incoming().role == 'SUPER_ADMIN'
+          && incoming().active == true
+          && incoming().status == 'ACTIVE') ||
+        (isOwner(uid) && isEmailVerified() && ('email' in request.auth.token) && request.auth.token.email is string
           && exists(/databases/$(database)/documents/user_invites/$(request.auth.token.email.lower()))
           && get(/databases/$(database)/documents/user_invites/$(request.auth.token.email.lower())).data.status == 'PENDING'
           && get(/databases/$(database)/documents/user_invites/$(request.auth.token.email.lower())).data.role == incoming().role
-          && get(/databases/$(database)/documents/user_invites/$(request.auth.token.email.lower())).data.active == incoming().active)
+          && get(/databases/$(database)/documents/user_invites/$(request.auth.token.email.lower())).data.active == incoming().active) ||
+        (isOwner(uid) && isEmailVerified() && ('email' in request.auth.token) && request.auth.token.email is string
+          && incoming().email == request.auth.token.email.lower()
+          && !exists(/databases/$(database)/documents/user_invites/$(request.auth.token.email.lower()))
+          && incoming().role == 'TEACHER'
+          && incoming().active == true
+          && incoming().status == 'ACTIVE')
       );
       allow update: if isValidId(uid) && isValidUserAccount(incoming()) && validUpdateMeta(incoming()) && incoming().uid == existing().uid && (
         isSuperAdmin() ||
         (isOwner(uid) && isActiveUser()
           && incoming().role == existing().role
+          && incoming().email == existing().email
           && incoming().active == existing().active
           && incoming().status == existing().status
-          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'nip', 'employmentStatus', 'updatedAt', 'updatedBy']))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'nip', 'employmentStatus', 'contactEmail', 'phone', 'bio', 'updatedAt', 'updatedBy']))
       );
       allow delete: if false;
     }
@@ -630,20 +672,20 @@ service cloud.firestore {
         isSuperAdmin() ||
         (isOwner(uid) && isActiveUser()
           && incoming().uid == existing().uid
-          && incoming().role == existing().role
-          && incoming().active == existing().active
-          && incoming().status == existing().status)
+          && incoming().role == userDoc().role
+          && incoming().active == userDoc().active
+          && incoming().status == userDoc().status)
       );
       allow delete: if false;
     }
 
     match /user_invites/{inviteEmail} {
-      allow get: if isVerified() && (isSuperAdmin() || (('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.lower() == inviteEmail));
+      allow get: if isSuperAdmin() || (isEmailVerified() && ('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.lower() == inviteEmail);
       allow list: if isSuperAdmin();
       allow create: if isSuperAdmin() && isValidUserInvite(incoming()) && validCreateMeta(incoming()) && incoming().email == inviteEmail;
       allow update: if isValidUserInvite(incoming()) && validUpdateMeta(incoming()) && (
         isSuperAdmin() ||
-        (isVerified() && ('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.lower() == inviteEmail
+        (isEmailVerified() && ('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.lower() == inviteEmail
           && existing().status == 'PENDING'
           && incoming().status == 'CLAIMED'
           && incoming().claimed == true

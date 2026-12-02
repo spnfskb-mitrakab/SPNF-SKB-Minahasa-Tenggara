@@ -25,10 +25,12 @@ function triggerDownload(blob: Blob, filename: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener';
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array | null {
@@ -271,7 +273,13 @@ export async function exportOfficialPdf(
     doc.text(`Halaman ${i} dari ${totalPages}`, pageWidth - margin, pageHeight - 8, { align: 'right' });
   }
 
-  doc.save(payload.filename.endsWith('.pdf') ? payload.filename : `${payload.filename}.pdf`);
+  const finalName = payload.filename.endsWith('.pdf') ? payload.filename : `${payload.filename}.pdf`;
+  try {
+    const pdfBlob = doc.output('blob');
+    triggerDownload(pdfBlob, finalName);
+  } catch {
+    doc.save(finalName);
+  }
 }
 
 export async function exportOfficialDocx(
